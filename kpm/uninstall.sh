@@ -18,4 +18,5 @@ fi
 . "$SCRIPT_DIR/pkg.env"
 
 pkg_uninstall "$1"
-rm -f /var/local/kmc/utils/tsctl
+# A connect interrupted by the uninstall can leave its copy of the auth key.
+rm -f /var/local/kmc/utils/tsctl /var/local/tailscale/auth.key

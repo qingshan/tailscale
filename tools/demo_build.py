@@ -20,6 +20,7 @@ import json
 import shutil
 import subprocess
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -107,7 +108,7 @@ def render_screen(frame, index, total):
     return image
 
 
-def render_card(frame, index=None, total=None):
+def render_card(frame):
     image = Image.new("RGB", SCREEN, PAPER)
     draw = ImageDraw.Draw(image)
     draw.rectangle([24, 24, SCREEN[0] - 25, SCREEN[1] - 25], outline=INK, width=4)
@@ -126,8 +127,6 @@ def render_card(frame, index=None, total=None):
     if footer:
         face = fit_font(draw, footer, SCREEN[0] - 200, 36)
         draw.text((SCREEN[0] / 2, SCREEN[1] - 150), footer, font=face, fill=INK, anchor="mm")
-    if frame.get("caption") and index is not None:
-        caption_strip(image, frame["caption"], index, total)
     return image
 
 
@@ -174,32 +173,42 @@ def load_storyboard(select=None):
     return frames
 
 
-def encode(frames, composed):
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    concat = OUT_DIR / "frames.txt"
-    with concat.open("w") as handle:
-        handle.write("ffconcat version 1.0\n")
-        for frame, path in zip(frames, composed):
-            handle.write("file '{}'\nduration {:.3f}\n".format(path, frame["dwell_ms"] / 1000))
-        handle.write("file '{}'\n".format(composed[-1]))
-    mp4 = OUT_DIR / "tailscale-demo.mp4"
+@contextmanager
+def concat_list(frames, images):
+    """An ffconcat playlist of images, each shown for its frame's dwell time."""
+    path = COMPOSED_DIR / "concat.txt"
+    lines = ["ffconcat version 1.0"]
+    for frame, image in zip(frames, images):
+        lines += ["file '{}'".format(image), "duration {:.3f}".format(frame["dwell_ms"] / 1000)]
+    # The demuxer ignores the last duration unless another entry follows.
+    lines.append("file '{}'".format(images[-1]))
+    path.write_text("\n".join(lines) + "\n")
+    try:
+        yield path
+    finally:
+        path.unlink()
+
+
+def ffmpeg(concat, *args):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
-                    "-i", str(concat), "-fps_mode", "vfr", "-pix_fmt", "yuv420p",
-                    "-c:v", "libx264", "-preset", "medium", "-crf", "20",
-                    "-movflags", "+faststart", str(mp4)], check=True)
-    gif = OUT_DIR / "tailscale-demo.gif"
-    palette = OUT_DIR / "palette.png"
-    scale = "scale={}:-1:flags=lanczos".format(GIF_WIDTH)
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
-                    "-i", str(concat), "-vf", "fps=12,{},palettegen=stats_mode=diff".format(scale),
-                    str(palette)], check=True)
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
-                    "-i", str(concat), "-i", str(palette), "-lavfi",
-                    "fps=12,{}[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=3".format(scale),
-                    "-loop", "0", str(gif)], check=True)
+                    "-i", str(concat)] + [str(arg) for arg in args], check=True)
+
+
+def encode_mp4(frames, images, out):
+    with concat_list(frames, images) as concat:
+        ffmpeg(concat, "-fps_mode", "vfr", "-pix_fmt", "yuv420p",
+               "-c:v", "libx264", "-preset", "medium", "-crf", "20",
+               "-movflags", "+faststart", out)
+
+
+def encode_gif(frames, images, out):
+    palette = COMPOSED_DIR / "palette.png"
+    scale = "fps=12,scale={}:-1:flags=lanczos".format(GIF_WIDTH)
+    with concat_list(frames, images) as concat:
+        ffmpeg(concat, "-vf", scale + ",palettegen=stats_mode=diff", palette)
+        ffmpeg(concat, "-i", palette, "-lavfi",
+               scale + "[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=3", "-loop", "0", out)
     palette.unlink()
-    concat.unlink()
-    return mp4, gif
 
 
 def main():
@@ -212,40 +221,31 @@ def main():
     frames = load_storyboard(args.select)
     total = len(frames)
     COMPOSED_DIR.mkdir(parents=True, exist_ok=True)
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
     composed, wide = [], []
     for index, frame in enumerate(frames):
-        portrait = render_card(frame, index, total) if frame.get("kind") == "card" else render_screen(frame, index, total)
         path = COMPOSED_DIR / "{}.png".format(frame["label"])
-        portrait.save(path)
+        render_screen(frame, index, total).save(path)
         composed.append(path)
-        wide_path = COMPOSED_DIR / "wide-{}.png".format(frame["label"])
-        render_wide(frame, index, total).save(wide_path)
-        wide.append(wide_path)
+        if not args.no_wide:
+            wide_path = COMPOSED_DIR / "wide-{}.png".format(frame["label"])
+            render_wide(frame, index, total).save(wide_path)
+            wide.append(wide_path)
         print("composed", path.name)
-    mp4, gif = encode(frames, composed)
+
+    mp4 = OUT_DIR / "tailscale-demo.mp4"
+    gif = OUT_DIR / "tailscale-demo.gif"
     poster = OUT_DIR / "tailscale-demo-poster.png"
+    outputs = [mp4, gif, DOCS_GIF, poster]
+    encode_mp4(frames, composed, mp4)
+    encode_gif(frames, composed, gif)
+    shutil.copyfile(gif, DOCS_GIF)
     content = next((path for path, frame in zip(composed, frames) if frame.get("kind") != "card"), composed[0])
     shutil.copyfile(content, poster)
-    shutil.copyfile(gif, DOCS_GIF)
-    print(mp4)
-    print(gif)
-    print(DOCS_GIF)
-    print(poster)
-    if args.no_wide:
-        return
-    wide_mp4 = OUT_DIR / "tailscale-demo-wide.mp4"
-    concat = OUT_DIR / "wide.txt"
-    with concat.open("w") as handle:
-        handle.write("ffconcat version 1.0\n")
-        for frame, path in zip(frames, wide):
-            handle.write("file '{}'\nduration {:.3f}\n".format(path, frame["dwell_ms"] / 1000))
-        handle.write("file '{}'\n".format(wide[-1]))
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
-                    "-i", str(concat), "-fps_mode", "vfr", "-pix_fmt", "yuv420p",
-                    "-c:v", "libx264", "-preset", "medium", "-crf", "20",
-                    "-movflags", "+faststart", str(wide_mp4)], check=True)
-    concat.unlink()
-    print(wide_mp4)
+    if wide:
+        outputs.append(OUT_DIR / "tailscale-demo-wide.mp4")
+        encode_mp4(frames, wide, outputs[-1])
+    print("\n".join(str(path) for path in outputs))
 
 
 if __name__ == "__main__":

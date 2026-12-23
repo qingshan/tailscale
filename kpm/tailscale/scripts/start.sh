@@ -5,22 +5,15 @@
 # up.args is split by tailscale-args.sh (sourced below) into DAEMON_ARGS
 # (passed to tailscaled) and UP_ARGS (passed to `tailscale up`).
 
-. "$(dirname "$0")/tailscale-args.sh"
-
+SCRIPTS=$(dirname "$0")
 BIN=/mnt/us/tailscale/bin
 VAR=/mnt/us/tailscale/var
-AUTH_KEY=$VAR/auth.key
 LOG=$VAR/start_log.txt
 
-mkdir -p "$VAR"
+. "$SCRIPTS/tailscale-args.sh"
+. "$SCRIPTS/log.sh"
 
-eips_log() {
-    echo "$1" >>"$LOG"
-    # eips prints a harmless "swipe feature is not supported in this
-    # platform" notice on some devices (e.g. Oasis 10th gen); redirect both
-    # stdout and stderr so it doesn't clutter interactive/manual runs.
-    eips 0 22 "$(printf '%-50s' "$1")" >/dev/null 2>&1
-}
+mkdir -p "$VAR"
 
 # Bail out early with a clear message when the binaries never got
 # downloaded (the install-time download failure path).
@@ -30,7 +23,7 @@ if [ ! -x "$BIN/tailscaled" ] || [ ! -x "$BIN/tailscale" ]; then
     exit 1
 fi
 
-# Clear the stop marker used by older package versions.
+# stop.sh leaves this marker; waf-status.sh reads it.
 rm -f "$VAR/stopped"
 
 echo "[$(date)] Starting tailscaled..." >"$LOG"
@@ -66,4 +59,4 @@ if ! kill -0 "$DAEMON_PID" 2>/dev/null; then
 fi
 
 # Connect (up + hostname + state backup) in the shared connect script.
-exec "$(dirname "$0")/connect.sh"
+exec "$SCRIPTS/connect.sh"

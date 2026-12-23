@@ -5,21 +5,16 @@ BIN=/mnt/us/tailscale/bin
 VAR=/mnt/us/tailscale/var
 LOG=$VAR/stop_log.txt
 
+. "$(dirname "$0")/log.sh"
+
 mkdir -p "$VAR"
-# Keep shutdown markers for compatibility with older package versions.
+# waf-status.sh reads `stopped` to tell a deliberate stop from a failed start.
+# `maintenance` held off the watchdog of older packages during an upgrade.
 if [ "${1:-}" = "--upgrade" ]; then
     touch "$VAR/maintenance"
 else
     touch "$VAR/stopped"
 fi
-
-eips_log() {
-    echo "$1" >>"$LOG"
-    # eips prints a harmless "swipe feature is not supported in this
-    # platform" notice on some devices (e.g. Oasis 10th gen); redirect both
-    # stdout and stderr so it doesn't clutter interactive/manual runs.
-    eips 0 22 "$(printf '%-50s' "$1")" >/dev/null 2>&1
-}
 
 echo "[$(date)] Stopping Tailscale..." >"$LOG"
 eips_log "Stopping Tailscale..."

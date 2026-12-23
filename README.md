@@ -99,18 +99,18 @@ just package
 
 `just test` needs Rust, Node, and Python 3. It does not cross-compile or link
 `tsctl`, and it does not contact the Kindle. The single E2E entry point is
-`tests/e2e/tailscale_e2e.py`. It provides a small page API for status
-fixtures and, with `--record`, for Kindle taps and framebuffer screenshots.
-Read the [E2E guide](docs/e2e.md) before adding a scenario.
+`tests/e2e/tailscale_e2e.py`; `--record` adds the Kindle tour. Read the
+[E2E guide](docs/e2e.md) before adding a scenario.
 
 `just package <package-version> <tailscale-version>` can also pin the official
 Tailscale release downloaded at install time. KPM reinstalls only when the
 package version changes; on reinstall, the package updates the downloaded
 binaries when their recorded release differs from the pin.
 
-`just demo` needs SSH to the Kindle (`KINDLE_E2E_HOST`, default `kindle`),
-ffmpeg, and Pillow. The Kindle must already show Connected. The tour does not
-tap Start or Stop. It writes frames under `target/demo/` and rendered files
+`just demo` needs SSH to the Kindle (`KINDLE_E2E_HOST`, default `kindle`), a
+checkout of [qingshan/kindle](https://github.com/qingshan/kindle) beside this
+one, the kindlehf toolchain, ffmpeg, and Pillow. The Kindle must already show
+Connected. The tour does not tap Start or Stop. It writes frames under `target/demo/` and rendered files
 under `dist/demo/`:
 
 - `tailscale-demo.gif` — the README feature tour, copied to

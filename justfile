@@ -14,7 +14,7 @@ test:
 e2e:
     python3 tests/e2e/tailscale_e2e.py
 
-# Host tests, then the real-Kindle tour and MP4/GIF rendering.
+# Host tests, then the real-Kindle tour and MP4/GIF rendering. Needs ../kindle.
 demo:
     ./tools/build-kindle-xinput.sh
     python3 tests/e2e/tailscale_e2e.py --record

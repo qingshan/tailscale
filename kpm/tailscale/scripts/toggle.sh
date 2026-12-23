@@ -1,8 +1,6 @@
 #!/bin/sh
 # Starts Tailscale if it is not running, or stops it if it is already
-# running. No longer wired to the Home screen scriptlet (that now opens the
-# status/start/stop WAF via launch.sh) - kept for quick manual toggling
-# over SSH.
+# running. Not used by the package itself; handy to run manually on the device.
 
 # Liveness is probed through the tailscale CLI (the daemon's own socket),
 # not `pgrep tailscaled` - a process-name match can disagree with reality,

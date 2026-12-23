@@ -1,6 +1,6 @@
 #!/bin/sh
 # Prints current Tailscale status to the screen and to var/status_log.txt.
-# Not wired to a scriptlet by default, but handy to run manually over SSH.
+# Not used by the package itself; handy to run manually over SSH.
 
 BIN=/mnt/us/tailscale/bin
 VAR=/mnt/us/tailscale/var

@@ -63,20 +63,14 @@ function setSummary(text) {
 }
 
 function sendCmd(cmd) {
-    if (sendStringCmd(TSCTL_ID, "runCMD", cmd)) {
-        setError("");
-        return true;
-    }
-    return false;
+    return sendStringCmd(TSCTL_ID, "runCMD", cmd);
 }
 
-/* Ask status.sh to (re)write status.json, then read it back a bit later
-   (tsctl runs the command asynchronously, so we can't read it right away). */
+/* Ask waf-status.sh to rewrite status.json, then read it back a bit later:
+   the command has no reply. */
 function refreshStatus(delayMs) {
-    /* Only show the "Refreshing…" overlay until the first render lands;
-       afterwards keep the last status visible while re-polling, so a
-       healthy page doesn't keep flickering between "Refreshing…" and the
-       real status every cycle. */
+    /* Keep the last status and error on screen while polling, so e-ink does
+       not flicker every cycle. render() replaces both. */
     var el = byId("details");
     if (!el || !el.innerHTML || el.innerHTML === "\u00a0") {
         setDetails("Refreshing\u2026");
@@ -138,6 +132,7 @@ document.addEventListener("DOMContentLoaded", function () {
         bindPress(btnStart, function () {
             setState("Starting…", "state-unknown");
             setSummary("Starting Tailscale. This can take a few seconds.");
+            setError("");
             sendCmd(START_CMD);
             setTimeout(function () {
                 refreshStatus(1200);
@@ -148,6 +143,7 @@ document.addEventListener("DOMContentLoaded", function () {
         bindPress(btnStop, function () {
             setState("Stopping\u2026", "state-unknown");
             setSummary("Stopping Tailscale.");
+            setError("");
             sendCmd(STOP_CMD);
             setTimeout(function () {
                 refreshStatus(1200);

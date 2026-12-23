@@ -24,8 +24,8 @@ const SERVICE_NAME: &CStr = c"dev.qingshan.tsctl";
 type LipcHandle = *mut c_void;
 type LipcCallback = extern "C" fn(LipcHandle, *const c_char, *mut c_void, *mut c_void) -> c_int;
 
-// liblipc.so.1 ships with every Kindle firmware; the cross toolchain resolves it from its
-// own sysroot at link time.
+// liblipc.so.1 ships with every Kindle firmware. The cross link uses the stub built from
+// tools/lipc-stub.c.
 #[link(name = "lipc")]
 extern "C" {
     fn LipcOpenEx(service: *const c_char, code: *mut c_int) -> LipcHandle;
@@ -121,7 +121,7 @@ extern "C" fn info_getter(
     unsafe { write_string_prop(value, data, &msg) }
 }
 
-// Double-fork. Reopen 0/1/2 onto /dev/null: the next socket would otherwise
+// Double-fork, then close every inherited descriptor. Reopen 0/1/2 onto /dev/null: the next socket would otherwise
 // reuse fd 0 and later writes would land on the LIPC connection. Leave
 // SIGCHLD alone so `Command::output` can wait; ignoring it makes waitpid
 // return ECHILD and the captured stdout is dropped. umask 022 so files
@@ -130,7 +130,7 @@ extern "C" fn info_getter(
 fn daemonize() {
     unsafe {
         let pid = libc::fork();
-        if pid < 0 || pid > 0 {
+        if pid != 0 {
             std::process::exit(if pid < 0 { 1 } else { 0 });
         }
         if libc::setsid() < 0 {
@@ -138,7 +138,7 @@ fn daemonize() {
         }
         libc::signal(libc::SIGHUP, libc::SIG_IGN);
         let pid = libc::fork();
-        if pid < 0 || pid > 0 {
+        if pid != 0 {
             std::process::exit(if pid < 0 { 1 } else { 0 });
         }
         libc::umask(0o022);
@@ -154,23 +154,17 @@ fn daemonize() {
                 libc::close(devnull);
             }
         }
-        let mut max_fd: i64 = 1024;
         let mut rlim = libc::rlimit {
             rlim_cur: 0,
             rlim_max: 0,
         };
-        if libc::getrlimit(libc::RLIMIT_NOFILE, &mut rlim) == 0 && rlim.rlim_cur > 3 {
-            let cur = rlim.rlim_cur as u64;
-            if cur < 4096 {
-                max_fd = cur as i64;
-            } else {
-                max_fd = 4096;
-            }
-        }
-        let mut fd = 3i64;
-        while fd < max_fd {
-            libc::close(fd as c_int);
-            fd += 1;
+        let max_fd = if libc::getrlimit(libc::RLIMIT_NOFILE, &mut rlim) == 0 && rlim.rlim_cur > 3 {
+            rlim.rlim_cur.min(4096) as c_int
+        } else {
+            1024
+        };
+        for fd in 3..max_fd {
+            libc::close(fd);
         }
     }
 }

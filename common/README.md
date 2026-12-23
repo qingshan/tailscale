@@ -5,7 +5,6 @@ Sourced by this kpm package. Copied into the `.kpkg` at pack time
 
 - `pkg-lib.sh` — Kindle-side install/launch/register/uninstall helpers.
   POSIX `sh` (Kindle ash). Each package has a `pkg.env` of IDs/paths.
-- `load.sh` — locates `pkg-lib.sh` + `pkg.env` from a package-root script.
 - `waf-base.js` / `waf-base.css` — ES5/CSS2 chrome (Kindle object, LIPC
   string properties, `status.json` poll, chromebar). Loaded before each
   WAF's own `script.js` / `style.css`.

@@ -31,6 +31,8 @@ assert.equal(elements.error.innerHTML, "");
 context.render({ running:false, backendState:"Start failed", error:"tailscaled failed <log>" });
 assert.equal(elements.state.innerHTML, "Unavailable");
 assert.equal(elements.error.innerHTML, "tailscaled failed &lt;log&gt;");
+context.refreshStatus();
+assert.equal(elements.error.innerHTML, "tailscaled failed &lt;log&gt;", "Polling must not blank the error");
 context.render({ running:true, backendState:"Running", updatedAt:Math.round(new Date().getTime() / 1000) });
 assert.equal(elements.state.innerHTML, "Connected");
 assert.equal(elements.state.className, "state state-up");

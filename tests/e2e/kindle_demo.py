@@ -4,16 +4,14 @@
 The device must already be on the tailnet. The tour opens the WAF, checks
 status.json, taps Refresh, and captures the framebuffer. It does not tap
 Start or Stop: Stop would drop the tailnet SSH session used to drive the
-Kindle.
-
-    python3 tests/e2e/kindle_demo.py
+Kindle. Run it with `just demo`, which also builds kindle_xinput and renders
+the frames.
 """
 import json
 import time
 
-from tailscale_e2e import REFRESH, ROOT, KindleE2E
+from kindle_lib import FRAMES, REFRESH, ROOT, KindleE2E
 
-FRAMES = ROOT / "target/demo/frames"
 STORYBOARD = ROOT / "target/demo/frames.json"
 
 
@@ -39,18 +37,17 @@ def main():
             lambda item: item.get("running") is True and item.get("backendState") == "Running",
             "tour records the connected screen and will not press Start or Stop")
         seen = state.get("updatedAt", 0)
-        test.page.screenshot("02-connected", "Connected to your tailnet", dwell_ms=3400,
-                             detail="The page polls status.json. Opening it does not start Tailscale.")
-        frames.append(test.page.artifacts.frames[-1])
+        frames.append(test.page.screenshot("02-connected", "Connected to your tailnet", dwell_ms=3400,
+                                           detail="The page polls status.json. Opening it does not start Tailscale."))
+        # updatedAt has one-second resolution.
         while time.time() <= seen:
             time.sleep(0.2)
         test.page.tap(*REFRESH)
         test.page.expect(lambda item: item.get("backendState") == "Running"
                          and item.get("updatedAt", 0) > seen,
                          "Refresh did not rewrite status.json")
-        test.page.screenshot("03-refresh", "Refresh status on the Kindle", dwell_ms=3000,
-                             detail="Refresh asks tsctl to rewrite status.json. Start and Stop stay put.")
-        frames.append(test.page.artifacts.frames[-1])
+        frames.append(test.page.screenshot("03-refresh", "Refresh status on the Kindle", dwell_ms=3000,
+                                           detail="Refresh asks tsctl to rewrite status.json. Start and Stop stay put."))
     frames.append(card(
         "04-ssh",
         "SSH in from another machine",

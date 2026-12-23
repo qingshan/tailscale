@@ -20,10 +20,12 @@ just publish                           # publish an existing release URL to the 
 ```
 
 `tests/e2e/tailscale_e2e.py` is the only E2E entry point. Host scenarios use
-`StatusPage` against a stub `tailscale`. The Kindle tour uses `KindlePage`
-taps and framebuffer screenshots. It must not tap Start or Stop: Stop drops
-the tailnet SSH session. `REFRESH` is a framebuffer pixel; re-measure it
-after a WAF layout change. See [docs/e2e.md](docs/e2e.md).
+`StatusPage` against a stub `tailscale`, and must run from a lone checkout
+(CI has no siblings). Only the Kindle tour (`kindle_lib.py`,
+`kindle_demo.py`) imports the shared `kindle_e2e` package, from `../kindle`.
+The tour must not tap Start or Stop: Stop drops the tailnet SSH session.
+`REFRESH` in `kindle_lib.py` is a framebuffer pixel; re-measure it after a
+WAF layout change. See [docs/e2e.md](docs/e2e.md).
 
 Kindle crates **cannot be linked natively** (`liblipc`). Use
 `cargo test -p tailscale --lib`; do not build `tsctl` on the host.
@@ -36,8 +38,8 @@ KPM only reinstalls when the version changes. After daemon, WAF, or script
 edits, bump **all** of:
 
 - `kpm/manifest.json`
-- `crates/tailscale/Cargo.toml`
-- `kpm/waf/index.html` `?v=` on `style.css` and `script.js`
+- `crates/tailscale/Cargo.toml` (and `Cargo.lock`, updated by the next cargo run)
+- `kpm/waf/index.html` `?v=` on all four CSS and JS links
 
 `just package <x.y.z>` rewrites the kpm bits; still bump the crate version.
 The install-time Tailscale release is `kpm/tailscale/version` (override with
@@ -55,6 +57,8 @@ are downloaded on-device at install time, not bundled.
 Shared Kindle helpers: [`common/`](common/) (`pkg-lib.sh`, `waf-base.js/css`).
 Install scripts are POSIX `sh` (Kindle ash). `KEEP_ON_UPGRADE` (`bin/` and
 `var/`) survives reinstall — do not wipe the auth key or node state.
+`stop.sh` leaves `var/stopped` so `waf-status.sh` can tell a deliberate stop
+from a failed start; `start.sh` clears it.
 
 WAF sends one-way shell strings on the LIPC `runCMD` property
 (`sendStringCmd`) and **polls** `status.json` written by `waf-status.sh`

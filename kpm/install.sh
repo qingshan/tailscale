@@ -28,6 +28,8 @@ pkg_install_files
 # older packages; Tailscale SSH into the Kindle does not use it.
 rm -f "$DEST/bin/ssh" "$DEST/bin/scp" "$DEST/bin/tunnel" "$DEST/bin/ssh-keygen" \
     "$DEST/scripts/ts-ssh.sh" /var/local/kmc/utils/tsctl
+# Older packages left a plain copy of the auth key here after connecting.
+rm -f /var/local/tailscale/auth.key
 
 pkg_seed_if_missing ./tailscale/auth.key.default "$DEST/var/auth.key"
 pkg_seed_if_missing ./tailscale/up.args.default "$DEST/var/up.args"
@@ -112,8 +114,8 @@ else
     rm -rf "$TMP"
 fi
 
-# An upgrade's stop.sh leaves this temporary watchdog guard while package
-# files and binaries are replaced. A user-created var/stopped marker remains.
+# stop.sh --upgrade leaves this marker. var/stopped is kept: it records that
+# the last stop was deliberate.
 rm -f "$DEST/var/maintenance"
 
 echo "Tailscale installed. Fill in $DEST/var/auth.key with a Tailscale auth"

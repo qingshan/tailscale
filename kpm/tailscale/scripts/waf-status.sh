@@ -33,13 +33,15 @@ else
         # so allow whitespace after the colon.
         BACKEND_STATE=$(echo "$JSON" | grep -o '"BackendState": *"[^"]*"' | head -1 | cut -d'"' -f4)
         [ -z "$BACKEND_STATE" ] && BACKEND_STATE="Starting"
-    elif [ -f "$VAR/start_log.txt" ] && grep -qiE 'failed|missing|error' "$VAR/start_log.txt"; then
-        # Last start failed. Do not treat a quiet stop the same way: a
-        # leftover tailscaled.log is normal after Stop.
+    elif [ ! -e "$VAR/stopped" ] && [ -f "$VAR/start_log.txt" ] && grep -qiE 'failed|missing|error' "$VAR/start_log.txt"; then
+        # Last start failed. After a deliberate stop the same log is only
+        # history, so the `stopped` marker suppresses it.
         ERROR=$(tail -n 5 "$VAR/start_log.txt" 2>/dev/null | tr '\n' ' ')
         BACKEND_STATE="Start failed"
     fi
 fi
 
+# Rename into place so the page never reads a partly written file.
 mkdir -p "$(dirname "$OUT")"
-printf '%s\n' "{\"running\":$RUNNING,\"backendState\":$(json_string "$BACKEND_STATE"),\"updatedAt\":$(date +%s),\"error\":$(json_string "$ERROR")}" >"$OUT"
+printf '%s\n' "{\"running\":$RUNNING,\"backendState\":$(json_string "$BACKEND_STATE"),\"updatedAt\":$(date +%s),\"error\":$(json_string "$ERROR")}" >"$OUT.tmp" &&
+    mv -f "$OUT.tmp" "$OUT"
